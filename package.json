@@ -1,0 +1,61 @@
+{
+  "name": "cleave-pro",
+  "productName": "Cleave Pro",
+  "version": "0.1.0",
+  "description": "A lean, scriptable video editor with shader effects and an MCP server. Vibecoded as fuck.",
+  "private": true,
+  "author": "Cleave Pro",
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e.mjs",
+    "mcp": "node mcp/server.mjs",
+    "dist": "electron-builder --win nsis --publish never",
+    "dist:dir": "electron-builder --win dir --publish never"
+  },
+  "build": {
+    "appId": "com.cleavepro.editor",
+    "productName": "Cleave Pro",
+    "copyright": "Cleave Pro - vibecoded as fuck",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "main/**",
+      "renderer/**",
+      "core/**",
+      "effects/**",
+      "build/icon.png",
+      "package.json",
+      "!**/*.md"
+    ],
+    "asarUnpack": [ "node_modules/ffmpeg-static/**" ],
+    "extraResources": [ { "from": "THIRD-PARTY-NOTICES.txt", "to": "THIRD-PARTY-NOTICES.txt" } ],
+    "win": {
+      "target": [ { "target": "nsis", "arch": [ "x64" ] } ],
+      "icon": "build/icon.ico",
+      "artifactName": "Cleave-Pro-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Cleave Pro",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [ { "provider": "github", "owner": "Velzak", "repo": "cleave-pro-releases", "releaseType": "release" } ]
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "ffmpeg-static": "5.3.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "zod": "4.6.7"
+  }
+}

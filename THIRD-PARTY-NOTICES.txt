@@ -1,0 +1,30 @@
+Cleave Pro: third-party software it ships with
+=============================================
+
+FFmpeg
+------
+Cleave Pro includes FFmpeg 6.1.1 (the "essentials" Windows build from gyan.dev, packaged by the npm module ffmpeg-static)
+as the separate program ffmpeg.exe. Cleave Pro starts it to read media files and to write exported videos; the two programs
+talk only through command-line arguments and files.
+
+This FFmpeg build is licensed under the GNU General Public License version 3 (it is built with --enable-gpl --enable-version3,
+including x264 and x265). The license text is installed next to it:
+
+    resources\app.asar.unpacked\node_modules\ffmpeg-static\ffmpeg.exe.LICENSE
+    resources\app.asar.unpacked\node_modules\ffmpeg-static\ffmpeg.exe.README   (its build configuration and component list)
+(This notice itself is resources\THIRD-PARTY-NOTICES.txt in the installation folder.)
+
+You can get the corresponding source code of FFmpeg 6.1.1 from
+    https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz
+and the build recipe and the libraries it was linked with from
+    https://www.gyan.dev/ffmpeg/builds/
+You may replace ffmpeg.exe with another FFmpeg build; Cleave Pro finds it at the path above.
+
+Electron and Chromium
+---------------------
+Cleave Pro runs on Electron. Its license is in LICENSE.electron.txt and the licenses of the Chromium components
+are in LICENSES.chromium.html, both in the installation folder.
+
+npm packages
+------------
+electron-updater and its dependencies (MIT or similar licenses) check for and download updates.

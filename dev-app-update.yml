@@ -1,0 +1,6 @@
+# Only read when the editor runs from the source folder with CLEAVE_UPDATE_URL set (tests and local update experiments).
+# It names the download cache folder; the feed itself comes from CLEAVE_UPDATE_URL. The installer does not ship this file:
+# the installed app gets its own app-update.yml (generated from package.json "build.publish") next to its resources.
+provider: generic
+url: http://127.0.0.1:9/
+updaterCacheDirName: cleave-pro-updater-dev

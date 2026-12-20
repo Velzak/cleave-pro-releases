@@ -25,9 +25,12 @@ Cleave Pro checks this page for a newer version a few seconds after it starts. W
 ## What you should know
 
 - It is AI-written and unaudited. Save your project often.
-- The source code is not public (this page only hosts the installers).
 - No warranty of any kind.
 - Windows only.
+
+## The code
+
+The source is in this repo (Electron + WebGL2, FFmpeg for media). To run it: install Node.js, then `npm install` and `npm start`. `npm run dist` builds the installer. No open-source license has been chosen yet, so by default all rights are reserved: you can read it, but ask before reusing it.
 
 ## Third-party software
 

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; media-src 'self' app: blob:; connect-src 'self' app:">
+  <title>Cleave Pro</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><img class="logo" src="assets/logo.png" alt=""><span class="brand-name">Cleave Pro</span><button id="btn-version" class="ver" title="Version and updates"></button></div>
+    <div class="tb-group">
+      <button data-act="new" title="New project (Ctrl+N)">New</button>
+      <button data-act="open" title="Open project (Ctrl+O)">Open</button>
+      <button data-act="save" title="Save (Ctrl+S)">Save</button>
+      <button data-act="saveAs" title="Save As (Ctrl+Shift+S)">Save as</button>
+      <button data-act="import" title="Import media (Ctrl+I)">Import</button>
+    </div>
+    <div class="tb-group">
+      <button data-act="undo" data-icon="undo" class="icon-only" title="Undo (Ctrl+Z)"></button>
+      <button data-act="redo" data-icon="redo" class="icon-only" title="Redo (Ctrl+Shift+Z)"></button>
+    </div>
+    <div id="project-title"></div>
+    <div class="spacer"></div>
+    <button id="btn-update" class="update-pill" hidden title="A new version of Cleave Pro is available">Update available</button>
+    <button id="btn-export" class="primary" data-act="export" title="Export video (Ctrl+E)">Export</button>
+  </header>
+
+  <main id="workspace">
+    <aside id="left" class="panel">
+      <nav class="tabs" id="left-tabs">
+        <button data-tab="media" class="on">Media</button>
+        <button data-tab="effects">Effects</button>
+        <button data-tab="transitions">Transitions</button>
+        <button data-tab="text">Text</button>
+      </nav>
+      <div id="left-body"></div>
+    </aside>
+
+    <section id="center">
+      <div id="preview-wrap"><div id="preview-box"><canvas id="viewer" width="960" height="540"></canvas></div></div>
+      <div id="transport">
+        <div class="tc" id="tc-current">00:00:00:00</div>
+        <div class="tp-buttons">
+          <button data-act="toStart" data-icon="skipStart" class="icon-only" title="Go to start (Home)"></button>
+          <button data-act="stepBack" data-icon="stepBack" class="icon-only" title="Back one frame (Left)"></button>
+          <button data-act="play" id="btn-play" data-icon="play" class="icon-only big" title="Play / pause (Space)"></button>
+          <button data-act="stepFwd" data-icon="stepFwd" class="icon-only" title="Forward one frame (Right)"></button>
+          <button data-act="toEnd" data-icon="skipEnd" class="icon-only" title="Go to end (End)"></button>
+        </div>
+        <div class="tc dim" id="tc-total">00:00:00:00</div>
+        <select id="preview-scale" title="Preview quality">
+          <option value="1">Full</option>
+          <option value="0.5" selected>Half</option>
+          <option value="0.25">Quarter</option>
+        </select>
+      </div>
+    </section>
+
+    <aside id="right" class="panel">
+      <div id="inspector"></div>
+    </aside>
+  </main>
+
+  <section id="timeline-panel">
+    <div id="tl-toolbar">
+      <button data-act="split" title="Split at playhead (S)">Split</button>
+      <button data-act="delete" title="Delete (Del)">Delete</button>
+      <button data-act="rippleDelete" title="Delete and close the gap (Shift+Del)">Ripple delete</button>
+      <div class="tb-sep"></div>
+      <button data-act="addTrackV" title="Add a video track">+ Video</button>
+      <button data-act="addTrackA" title="Add an audio track">+ Audio</button>
+      <div class="tb-sep"></div>
+      <button data-act="voiceover" data-icon="mic" title="Record a voiceover from your microphone at the playhead">Voiceover</button>
+      <div class="spacer"></div>
+      <button id="btn-snap" data-act="snap" class="toggle on" title="Snap to edges and playhead">Snap</button>
+      <button data-act="fit" data-icon="fit" class="icon-only" title="Zoom to fit (\)"></button>
+      <input id="tl-zoom" type="range" min="0" max="100" value="50" title="Zoom (Ctrl+wheel)">
+    </div>
+    <div id="tl-body">
+      <div id="tl-headers"></div>
+      <div id="tl-scroll"><div id="tl-content"></div></div>
+    </div>
+  </section>
+</div>
+<div id="toasts"></div>
+<div id="modal" hidden></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
