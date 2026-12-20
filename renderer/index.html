@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; media-src 'self' app: blob:; connect-src 'self' app:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; font-src 'self'; media-src 'self' app: blob:; connect-src 'self' app:">
   <title>Cleave Pro</title>
+  <script src="theme-boot.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -25,6 +26,7 @@
     <div id="project-title"></div>
     <div class="spacer"></div>
     <button id="btn-update" class="update-pill" hidden title="A new version of Cleave Pro is available">Update available</button>
+    <button id="btn-settings" data-act="settings" data-icon="settings" class="ghost" title="Settings: theme and interface font">Settings</button>
     <button id="btn-export" class="primary" data-act="export" title="Export video (Ctrl+E)">Export</button>
   </header>
 

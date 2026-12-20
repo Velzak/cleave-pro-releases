@@ -13,9 +13,9 @@ const r3 = (x) => Math.round(x * 1000) / 1000;
 const even = (n) => { n = Math.max(2, Math.round(n)); return n % 2 ? n + 1 : n; };
 const PROP_KEYS = ['x', 'y', 'scale', 'rotation', 'opacity'];
 // The only commands that may run while an export is in progress: read-only queries and cancelling it
-const DURING_EXPORT = new Set(['getProject', 'getState', 'listMedia', 'listEffects', 'cancelExport']);
+const DURING_EXPORT = new Set(['getProject', 'getState', 'listMedia', 'listEffects', 'getSettings', 'cancelExport']);
 // While a voiceover is being recorded the playhead and the project must stay put, so only these may run
-const DURING_VOICEOVER = new Set(['getProject', 'getState', 'listMedia', 'listEffects', 'stopVoiceover', 'cancelVoiceover']);
+const DURING_VOICEOVER = new Set(['getProject', 'getState', 'listMedia', 'listEffects', 'getSettings', 'stopVoiceover', 'cancelVoiceover']);
 
 export function createCommands(ctx) {
   const P = () => ctx.store.project;
@@ -163,9 +163,16 @@ export function createCommands(ctx) {
     return C.stopVoiceover();
   };
 
+  // ------------------------------------------------------------ interface settings (theme and font)
+  // The values go to the main process as given: it is the one that checks them and refuses anything but the known choices.
+  C.getSettings = () => ctx.settings.describe();
+  C.setSettings = async (a = {}) => ctx.settings.set(a);
+  C.openSettings = () => { if (!ctx.settings.open()) throw new Error('Another dialog is open: close it first'); return { ok: true }; };
+
   // ------------------------------------------------------------ updates (read-only: downloading and installing stay a click in the dialog)
   C.getUpdateState = async () => ctx.api('update:state');
   C.checkForUpdates = async () => ctx.api('update:check');
+  C.openUpdates = () => { ctx.update.open(); return { ok: true }; }; // the same dialog the version label opens
 
   // ------------------------------------------------------------ tracks
   C.addTrack =({ kind, name }) => { const t = edit('Add track', (p) => addTrack(p, kind, name)); return { id: t.id, name: t.name, kind: t.kind }; };

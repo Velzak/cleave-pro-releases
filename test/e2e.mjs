@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -82,6 +82,7 @@ async function shot(t, extra = {}) {
   assert.equal(Buffer.from(img.data, 'base64').subarray(0, 4).toString('hex'), '89504e47', 'not a PNG');
   return JSON.parse(textOf(r)).path;
 }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clipsOf = (proj) => proj.tracks.flatMap((t) => t.clips);
 
 // ---------------------------------------------------------------- the test
@@ -555,5 +556,107 @@ describe('Cleave Pro, driven through its MCP server', { concurrency: false }, ()
     assert.equal(typeof (await call('get_state')).time, 'number', 'the editor still answers');
     FEED.status = 200; FEED.version = VERSION;
     assert.equal((await checkUpdates()).state, 'none', 'and the next check works again');
+  });
+
+  // ---------------------------------------------------------------- interface settings: theme and font
+  // The editor window itself is captured (the same call the screenshot tooling uses) and single pixels are read back, so these check the real colours on screen.
+  const SETTINGS_FILE = path.join(PROFILE, 'settings.json');
+  const DARK_PANEL = [21, 21, 22], LIGHT_PANEL = [244, 243, 241]; // --panel in each theme (the top bar is a panel; x=900,y=10 is empty top bar)
+  const setting = (patch) => call('call_command', { method: 'setSettings', params: patch });
+  const getSettings = () => call('call_command', { method: 'getSettings', params: {} });
+  const savedSettings = () => JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+  async function topBarPixel() {
+    await sleep(400); // let the page paint what it just applied
+    const r = await call('call_command', { method: 'captureUi', params: { path: at(`ui-${++shots}.png`) } });
+    return rgbAt(r.path, 900, 10);
+  }
+  async function restartEditor(beforeStart) {
+    const c = JSON.parse(fs.readFileSync(path.join(PROFILE, 'control.json'), 'utf8'));
+    process.kill(c.pid);
+    for (let i = 0; i < 80; i++) { try { process.kill(c.pid, 0); await sleep(250); } catch { break; } } // wait until it is really gone
+    await sleep(1500);
+    if (beforeStart) beforeStart();
+    // Start the editor the way "npm start" does, on the same profile. (The MCP server only auto-starts one per minute, so the test does it itself.)
+    const env = { ...process.env, CLEAVE_USER_DATA: PROFILE, CLEAVE_FAKE_MIC: '1', CLEAVE_UPDATE_URL: `http://127.0.0.1:${feedServer.address().port}/` };
+    delete env.ELECTRON_RUN_AS_NODE;
+    spawn(require('electron'), ['.'], { cwd: ROOT, env, detached: true, stdio: 'ignore' }).unref();
+    const s = await call('app_status'); // waits until the new editor is ready
+    assert.equal(s.app.ready, true);
+    assert.notEqual(JSON.parse(fs.readFileSync(path.join(PROFILE, 'control.json'), 'utf8')).pid, c.pid, 'a new editor process');
+  }
+
+  it('starts dark with the default font, and the page and window really are dark', { timeout: 2 * MIN }, async () => {
+    const s = await getSettings();
+    assert.deepEqual([s.theme, s.font], ['dark', 'default']);
+    assert.deepEqual([s.applied.theme, s.applied.font], ['dark', 'default']);
+    assert.equal(s.applied.panel, '#151516');
+    color(await topBarPixel(), DARK_PANEL, 'top bar in the dark theme', 8);
+  });
+
+  it('switches to light at once, without a restart, and saves the choice', async () => {
+    assert.deepEqual(await setting({ theme: 'light' }), { theme: 'light', font: 'default' });
+    const s = await getSettings();
+    assert.deepEqual([s.applied.theme, s.applied.choice], ['light', 'light']);
+    assert.equal(s.applied.panel, '#f4f3f1');
+    color(await topBarPixel(), LIGHT_PANEL, 'top bar in the light theme', 8);
+    assert.deepEqual(savedSettings(), { theme: 'light', font: 'default' });
+    assert.equal(typeof (await call('get_state')).time, 'number', 'the editor keeps working');
+  });
+
+  it('follows Windows when asked to, and the settings dialog shows the choices', async () => {
+    await setting({ theme: 'system' });
+    const s = await getSettings();
+    assert.equal(s.applied.choice, 'system');
+    assert.equal(s.applied.theme, s.applied.osDark ? 'dark' : 'light', 'it takes whatever Windows is using');
+    assert.deepEqual(savedSettings(), { theme: 'system', font: 'default' });
+    await call('call_command', { method: 'openSettings', params: {} });
+    assert.equal((await getSettings()).dialogOpen, true);
+    await fails('call_command', { method: 'openSettings', params: {} }, /another dialog is open/i); // a second open must not stack dialogs
+    await call('call_command', { method: 'closeDialog', params: {} });
+    assert.equal((await getSettings()).dialogOpen, false);
+  });
+
+  it('turns on the Minecraft font: the bundled file loads and the interface uses it', { timeout: 2 * MIN }, async () => {
+    await setting({ theme: 'dark', font: 'minecraft' });
+    const s = await getSettings();
+    assert.equal(s.applied.font, 'minecraft');
+    assert.match(s.applied.bodyFont, /^"?Monocraft/);
+    assert.equal(s.applied.fontFile, true, 'the font file shipped in the app was loaded (no network involved)');
+    assert.deepEqual(savedSettings(), { theme: 'dark', font: 'minecraft' });
+    await setting({ font: 'default' });
+    const d = await getSettings();
+    assert.equal(d.applied.font, 'default');
+    assert.doesNotMatch(d.applied.bodyFont, /Monocraft/);
+  });
+
+  it('refuses anything but the known choices and changes nothing when it does', async () => {
+    await setting({ theme: 'light', font: 'minecraft' });
+    const before = fs.readFileSync(SETTINGS_FILE, 'utf8');
+    for (const bad of [{ theme: 'purple' }, { theme: '' }, { theme: 5 }, { font: 'comic' }, { font: 'MINECRAFT' }, { theme: 'dark', font: 'nope' }]) {
+      await fails('call_command', { method: 'setSettings', params: bad }, /must be one of/);
+    }
+    await fails('call_command', { method: 'setSettings', params: { zoom: 3 } }, /Unknown setting "zoom"/);
+    await fails('call_command', { method: 'setSettings', params: {} }, /Nothing to change/);
+    assert.equal(fs.readFileSync(SETTINGS_FILE, 'utf8'), before, 'the file was not touched');
+    const s = await getSettings();
+    assert.deepEqual([s.theme, s.font, s.applied.theme, s.applied.font], ['light', 'minecraft', 'light', 'minecraft'], 'neither the saved nor the shown settings moved');
+  });
+
+  it('keeps the theme and font across an editor restart, and paints them from the first frame', { timeout: 4 * MIN }, async () => {
+    await restartEditor();
+    const s = await getSettings();
+    assert.deepEqual([s.theme, s.font], ['light', 'minecraft']);
+    assert.deepEqual([s.applied.theme, s.applied.font], ['light', 'minecraft']);
+    assert.equal(s.applied.fontFile, true);
+    color(await topBarPixel(), LIGHT_PANEL, 'top bar after the restart', 8);
+  });
+
+  it('starts with the defaults when the settings file is damaged, and repairs it on the next change', { timeout: 4 * MIN }, async () => {
+    await restartEditor(() => fs.writeFileSync(SETTINGS_FILE, '{"theme": "neon", "font": '));
+    const s = await getSettings();
+    assert.deepEqual([s.theme, s.font, s.applied.theme], ['dark', 'default', 'dark']);
+    await setting({ font: 'minecraft' });
+    assert.deepEqual(savedSettings(), { theme: 'dark', font: 'minecraft' });
+    await setting({ font: 'default' });
   });
 });

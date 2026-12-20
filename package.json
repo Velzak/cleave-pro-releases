@@ -1,7 +1,7 @@
 {
   "name": "cleave-pro",
   "productName": "Cleave Pro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A lean, scriptable video editor with shader effects and an MCP server. Vibecoded as fuck.",
   "private": true,
   "author": "Cleave Pro",

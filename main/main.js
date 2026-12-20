@@ -2,7 +2,7 @@
 // Cleave Pro main process: window, app:// protocol, file/media/export IPC, and the local control channel.
 // (The app was called Casimo Pro until 2026-12-02. The app:// host name "casimo", the window.casimo bridge and the .casimo project extension are
 // kept for compatibility: nothing the user sees depends on them, and projects saved as .casimo still open.)
-const { app, BrowserWindow, ipcMain, dialog, protocol, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, Menu, session, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = fs.promises;
@@ -11,12 +11,14 @@ const { Readable } = require('node:stream');
 const ff = require('./ffmpeg');
 const { startControl } = require('./control');
 const { setupUpdater } = require('./updater');
+const { createSettings, BACKGROUND } = require('./settings');
 
 const APP_ROOT = path.join(__dirname, '..');
 const VERSION = require('../package.json').version;
 
 app.setPath('userData', process.env.CLEAVE_USER_DATA || process.env.CASIMO_USER_DATA || path.join(app.getPath('appData'), 'Cleave Pro'));
 const USER = app.getPath('userData');
+const settings = createSettings(path.join(USER, 'settings.json')); // theme and font; loaded in whenReady, before the window exists
 const DIRS = { cache: path.join(USER, 'cache'), effects: path.join(USER, 'effects'), luts: path.join(USER, 'luts'), captures: path.join(USER, 'captures'), tmp: path.join(USER, 'tmp') };
 
 // A throwaway profile (tests) keeps everything inside it, including the default Videos folder that voiceovers fall back to.
@@ -54,7 +56,7 @@ const MIME = {
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.bmp': 'image/bmp', '.avif': 'image/avif', '.gif': 'image/gif',
-  '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.glsl': 'text/plain', '.cube': 'text/plain',
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.glsl': 'text/plain', '.cube': 'text/plain', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
 };
 
 function serveFile(file, request) {
@@ -178,10 +180,19 @@ async function controlHandler(method, params) {
   return callRenderer(method, params, Number(params.timeoutMs) || (long ? 60 * 60 * 1000 : 120 * 1000));
 }
 
+// Theme: the window is painted in the right colour before the page draws, and Chromium's own parts (scrollbars, drop-downs)
+// follow the same choice. 'system' means Windows decides, and keeps deciding while the app runs.
+const windowBackground = () => (BACKGROUND[settings.get().theme] || (nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light));
+function applyTheme() {
+  nativeTheme.themeSource = settings.get().theme;
+  if (win && !win.isDestroyed()) win.setBackgroundColor(windowBackground());
+}
+nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) win.setBackgroundColor(windowBackground()); });
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1680, height: 960, minWidth: 1100, minHeight: 700, show: false, backgroundColor: '#0a0a0b', title: 'Cleave Pro', icon: path.join(APP_ROOT, 'build', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required', spellcheck: false, backgroundThrottling: false },
+    width: 1680, height: 960, minWidth: 1100, minHeight: 700, show: false, backgroundColor: windowBackground(), title: 'Cleave Pro', icon: path.join(APP_ROOT, 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), additionalArguments: [`--cleave-settings=${JSON.stringify(settings.get())}`], contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required', spellcheck: false, backgroundThrottling: false },
   });
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -244,6 +255,9 @@ const MEDIA_EXT = ['mp4', 'm4v', 'mov', 'mkv', 'webm', 'avi', 'wmv', 'flv', 'mts
 function setupIpc() {
   handle('app:ready', () => { rendererReady = true; readyResolve(); return { version: VERSION }; });
   handle('app:paths', () => ({ userData: USER, ...DIRS, appRoot: APP_ROOT }));
+  // Interface settings. The page sends only { theme, font }; settings.js checks every value and the file only ever holds known ones.
+  handle('settings:get', () => settings.get());
+  handle('settings:set', (patch) => { const s = settings.save(patch); applyTheme(); return s; });
   handle('app:setTitle', (t) => { if (win) win.setTitle(String(t)); });
   handle('app:forceClose', () => { forceClose = true; if (win) win.close(); });
   // Updates: the page only sees a state object. The page decides when it is safe to restart (nothing unsaved, no export or recording running).
@@ -420,6 +434,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     registerProtocol();
     setupPermissions();
     Menu.setApplicationMenu(null);
+    settings.load(); applyTheme();
     setupIpc();
     control = await startControl({ handler: controlHandler, dir: USER, version: VERSION });
     log('started', { port: control.port, userData: USER });

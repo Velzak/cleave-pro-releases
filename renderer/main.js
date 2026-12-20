@@ -11,6 +11,7 @@ import { initPanels } from './ui/panels.js';
 import { showExportDialog, confirmDialog, closeModal } from './ui/dialogs.js';
 import { initVoiceover } from './ui/voiceover.js';
 import { initUpdates } from './ui/updates.js';
+import { initSettings } from './ui/settings.js';
 
 const api = (ch, ...a) => window.casimo.invoke(ch, ...a);
 const $ = (s) => document.querySelector(s);
@@ -181,6 +182,7 @@ async function boot() {
   // ---------------------------------------------------------------- commands
   initVoiceover(ctx); // before the commands: they reach the recorder through ctx.voiceover
   initUpdates(ctx);
+  initSettings(ctx);
   const commands = createCommands(ctx);
   ctx.commands = commands;
   ctx.exec = async (method, params) => {
@@ -212,6 +214,7 @@ async function boot() {
     undo: () => commands.run('undo'),
     redo: () => commands.run('redo'),
     export: () => showExportDialog(ctx),
+    settings: () => { if (ctx.voiceover.dialogOpen) ctx.toast('Finish the voiceover first.', 'error'); else ctx.settings.open(); },
     toStart: () => ctx.seek(0),
     toEnd: () => ctx.seek(projectDuration(ctx.project)),
     stepBack: () => ctx.seek(Math.round(ctx.time * fps()) / fps() - 1 / fps()),
